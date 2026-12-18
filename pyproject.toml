@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kgraph"
+dynamic = ["version"]
+description = "Interactive knowledge graph for a folder of markdown notes: links, unlinked-mention detection, auto-tags, search."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = []                      # standard library only
+keywords = ["markdown", "knowledge-graph", "zettelkasten", "obsidian", "d3", "notes", "visualization"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Text Processing :: Markup :: Markdown",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
+
+[project.optional-dependencies]
+dev = ["ruff", "playwright"]
+
+[project.scripts]
+kgraph = "kgraph.__main__:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.dynamic]
+version = { attr = "kgraph.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["kgraph*"]
+
+[tool.setuptools.package-data]
+kgraph = ["static/*", "static/vendor/*", "example_notes/**/*.md"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM"]
+ignore = ["E501", "UP037", "SIM108", "SIM905"]
