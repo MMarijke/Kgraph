@@ -1,0 +1,24 @@
+---
+title: Brain-Inspired Computing
+tags: [map-of-content, neuroscience, machine-learning]
+---
+# Brain-Inspired Computing
+
+A map of content for how neuroscience and machine learning inform each other.
+
+## Biology
+- [[Neuron]], [[Synapse]] and the [[Action Potential]]
+- Learning rules: [[Hebbian Learning]], [[Long-Term Potentiation]], [[Neural Plasticity]]
+- Memory: [[Hippocampus]] and [[Memory Consolidation]]
+- Reward: [[Dopamine]]
+
+## Machine learning
+- [[Artificial Neural Network]], trained by [[Backpropagation]] and [[Gradient Descent]]
+- [[Transformer]] and the [[Attention Mechanism]]
+- [[Reinforcement Learning]]
+- More biological alternatives: [[Spiking Neural Network]] and [[Predictive Coding]]
+
+## Methods
+[[fMRI]], [[EEG]], [[Spike Sorting]] and the [[Data Pipeline]] that ties them together.
+
+See also the running [[2026-10 Reading Notes]].
