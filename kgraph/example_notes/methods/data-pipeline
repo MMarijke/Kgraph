@@ -1,0 +1,10 @@
+---
+title: Data Pipeline
+aliases: [research pipeline, analysis pipeline]
+tags: [methods, software-engineering]
+---
+# Data Pipeline
+
+A reproducible chain of steps from raw recordings to results: **ingest, validate, preprocess, analyse, report**. Good pipelines are versioned, parametrised and re-runnable from scratch.
+
+For neuroscience data see [[fMRI]], [[EEG]] and [[Spike Sorting]]. The [BIDS standard](https://bids.neuroimaging.io/) is a widely used way to organise neuroimaging files. Notes on what I tried recently are in the [reading notes](../journal/2026-10-reading-notes.md).
