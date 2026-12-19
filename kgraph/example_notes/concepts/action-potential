@@ -1,0 +1,10 @@
+---
+title: Action Potential
+aliases: [spike, nerve impulse]
+tags: [neuroscience, electrophysiology]
+---
+# Action Potential
+
+An **action potential** is a brief, all-or-none reversal of a neuron's membrane voltage. It is generated when depolarisation passes a threshold, opening voltage-gated sodium channels; potassium efflux then restores the resting potential.
+
+Spikes propagate along the axon without decaying and are the unit of information in a [[Spiking Neural Network]]. Extracellular electrodes pick up spikes from many cells at once, so researchers use [[Spike Sorting]] to assign each one to a single [[Neuron]]. Scalp [[EEG]] cannot resolve single spikes, only summed activity.
