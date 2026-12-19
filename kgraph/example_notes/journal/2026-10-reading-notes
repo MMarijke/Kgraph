@@ -1,0 +1,13 @@
+---
+title: 2026-10 Reading Notes
+tags: [journal, brain-inspired-computing]
+---
+# October 2026 reading notes
+
+This month's reading group theme: how far can learning rules in the brain explain deep learning?
+
+- Does [[Predictive Coding]] really approximate [[Backpropagation]], or only under restrictive assumptions?
+- A [Spiking Neural Network](../concepts/spiking-neural-network.md) on neuromorphic chips: energy savings versus accuracy.
+- Comparing hippocampal replay with experience replay in [[Reinforcement Learning]].
+- [ ] Read about the [[Free Energy Principle]]
+- [ ] Try a small SNN training run and log it in a [[Data Pipeline]]
