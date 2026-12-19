@@ -1,0 +1,109 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kgraph · Markdown Knowledge Graph</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header id="topbar">
+  <button id="btn-sidebar" class="icon" title="Toggle filters" aria-label="Toggle filters">☰</button>
+  <div class="brand"><span class="logo">◈</span> kgraph <small id="root-name"></small></div>
+  <div class="searchbox">
+    <input id="q" type="search" placeholder='Search notes…   tag:neuroscience   "exact phrase"   folder:methods' autocomplete="off" spellcheck="false" aria-label="Search notes">
+    <kbd>/</kbd>
+  </div>
+  <div class="top-actions">
+    <span id="stats" aria-live="polite"></span>
+    <button id="btn-fit" title="Zoom to fit">Fit</button>
+    <button id="btn-reheat" title="Re-run the layout">Re-layout</button>
+    <button id="btn-reload" title="Re-scan the notes folder">Rescan</button>
+  </div>
+</header>
+
+<main>
+  <aside id="sidebar">
+    <section id="sec-results" hidden>
+      <h2>Results <span id="result-count" class="muted"></span></h2>
+      <ul id="results" class="result-list"></ul>
+    </section>
+
+    <section>
+      <h2>Connections</h2>
+      <label class="row"><input type="checkbox" id="f-link" checked><span class="swatch line solid"></span> Explicit links <small>[[wiki]]</small></label>
+      <label class="row"><input type="checkbox" id="f-mention" checked><span class="swatch line dashed"></span> Unlinked mentions</label>
+      <label class="row"><input type="checkbox" id="f-similar" checked><span class="swatch line dotted"></span> Text similarity</label>
+      <label class="slider">Similarity ≥ <b id="v-sim">0.12</b>
+        <input type="range" id="f-sim" min="0.05" max="0.5" step="0.01" value="0.12"></label>
+      <label class="row"><input type="checkbox" id="f-ghost" checked><span class="swatch ghost"></span> Unresolved links</label>
+      <label class="row"><input type="checkbox" id="f-orphans" checked> Show isolated notes</label>
+      <label class="slider">Min. connections <b id="v-deg">0</b>
+        <input type="range" id="f-deg" min="0" max="8" step="1" value="0"></label>
+    </section>
+
+    <section>
+      <h2>Focus</h2>
+      <label class="slider">Neighbourhood of selected note
+        <select id="f-depth">
+          <option value="0">Off — show whole graph</option>
+          <option value="1">1 hop</option>
+          <option value="2">2 hops</option>
+          <option value="3">3 hops</option>
+        </select></label>
+    </section>
+
+    <section>
+      <h2>Tags <button id="tags-clear" class="link" hidden>clear</button></h2>
+      <input id="tag-q" class="mini" type="search" placeholder="Filter tags…" autocomplete="off">
+      <div class="row split">
+        <label><input type="checkbox" id="f-auto" checked> include auto-tags</label>
+        <select id="tag-mode" title="Match mode"><option value="any">any</option><option value="all">all</option></select>
+      </div>
+      <div id="taglist" class="chips"></div>
+    </section>
+
+    <section>
+      <h2>Folders</h2>
+      <div id="folderlist"></div>
+    </section>
+
+    <section>
+      <h2>Communities <button id="comm-clear" class="link" hidden>clear</button></h2>
+      <div id="commlist"></div>
+    </section>
+
+    <section>
+      <h2>Display</h2>
+      <label class="slider">Colour by
+        <select id="f-color"><option value="community">Community</option><option value="folder">Folder</option></select></label>
+      <label class="slider">Labels
+        <select id="f-labels"><option value="hubs">Hubs + hover</option><option value="all">All</option><option value="none">Hover only</option></select></label>
+      <label class="slider">Repulsion <b id="v-charge">320</b>
+        <input type="range" id="f-charge" min="40" max="800" step="10" value="320"></label>
+      <label class="slider">Link distance <b id="v-dist">1.0×</b>
+        <input type="range" id="f-dist" min="0.4" max="2.5" step="0.1" value="1"></label>
+    </section>
+  </aside>
+
+  <section id="stage">
+    <svg id="graph" role="img" aria-label="Knowledge graph"></svg>
+    <div id="tooltip" hidden></div>
+    <div id="legend">
+      <span><i class="swatch line solid"></i>link</span>
+      <span><i class="swatch line dashed"></i>mention</span>
+      <span><i class="swatch line dotted"></i>similar</span>
+      <span><i class="swatch ghost"></i>unresolved</span>
+    </div>
+    <div id="empty" hidden>No notes match the current filters.</div>
+  </section>
+
+  <aside id="detail" hidden></aside>
+</main>
+
+<script src="/static/vendor/d3.min.js"></script>
+<script src="/static/markdown.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
