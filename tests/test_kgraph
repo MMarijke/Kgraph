@@ -1,0 +1,188 @@
+"""Run with:  python -m unittest discover -s tests -v   (from the project root)"""
+import json
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from kgraph.analysis import auto_tag, find_mentions  # noqa: E402
+from kgraph.graph import KnowledgeGraph  # noqa: E402
+from kgraph.parser import parse_frontmatter, parse_text, to_plain  # noqa: E402
+from kgraph.server import make_handler  # noqa: E402
+
+NOTES = ROOT / "kgraph" / "example_notes"
+
+
+def note(path, text, nid=None):
+    return parse_text(path, text, note_id=nid or path[:-3])
+
+
+class ParserTests(unittest.TestCase):
+    def test_frontmatter_forms(self):
+        meta, body = parse_frontmatter("---\ntitle: X\ntags: [a, b]\naliases:\n  - one\n  - two\n---\nbody")
+        self.assertEqual(meta["tags"], ["a", "b"])
+        self.assertEqual(meta["aliases"], ["one", "two"])
+        self.assertEqual(body, "body")
+
+    def test_links_tags_and_code_are_separated(self):
+        n = note("a.md", "# A\nSee [[B|bee]] and [[C#sec]] and [d](sub/d.md#x) and [web](https://x.io).\n"
+                         "#real-tag but not `#in-code` or\n```\n[[fenced]] #nope\n```\n[anchor](#top)")
+        self.assertEqual([(k.raw, k.text, k.kind) for k in n.links],
+                         [("B", "bee", "wiki"), ("C", "C", "wiki"), ("sub/d.md", "d", "md")])
+        self.assertEqual(n.tags, ["real-tag"])
+        self.assertEqual(n.title, "A")
+
+    def test_plain_text_drops_markup(self):
+        p = to_plain("**Bold** [[Link|shown]] [t](u.md) `code` #tag\n- item")
+        self.assertIn("Bold", p)
+        self.assertIn("shown", p)
+        self.assertNotIn("code", p)
+        self.assertNotIn("[[", p)
+
+
+class AnalysisTests(unittest.TestCase):
+    def test_unlinked_mentions_respect_links_acronyms_and_self(self):
+        a = note("a.md", "---\naliases: [ANN]\n---\n# Alpha Net\nbody")
+        b = note("b.md", "# B\nAn alpha net is used. Ann went home. The ANN works. Also alpha nets.")
+        c = note("c.md", "# C\nAlpha net is already [[Alpha Net]] linked.")
+        m = find_mentions([a, b, c], {"c": {"a"}})
+        self.assertEqual(set(m), {"b"})
+        self.assertEqual(m["b"][0]["target"], "a")
+        self.assertEqual(m["b"][0]["count"], 3)          # "alpha net", "ANN", "alpha nets"; not "Ann"
+
+    def test_autotags_skip_existing_and_title(self):
+        notes = [note(f"n{i}.md", f"---\ntags: [shared]\n---\n# Note {i}\nsynaptic plasticity matters; synaptic plasticity again.")
+                 for i in range(3)]
+        notes.append(note("x.md", "# X\nsynaptic plasticity and shared things, shared again. synaptic plasticity."))
+        tags = {t["tag"] for t in auto_tag(notes)["x"]}
+        self.assertIn("shared", tags)                     # vocabulary tag from other notes
+        self.assertIn("synaptic-plasticity", tags)        # recurring phrase
+
+
+class ExampleDatasetTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.g = KnowledgeGraph(NOTES)
+        cls.data = cls.g.graph()
+
+    def test_graph_shape(self):
+        s = self.data["stats"]
+        self.assertGreaterEqual(s["notes"], 20)
+        self.assertGreater(s["links"], 30)
+        self.assertGreater(s["mentions"], 3)
+        self.assertEqual(s["ghosts"], 3)                  # Connectome, Free Energy Principle, Neuromorphic Hardware
+        self.assertEqual(s["orphans"], 1)
+        ids = {n["id"] for n in self.data["nodes"]}
+        for e in self.data["edges"]:
+            self.assertIn(e["source"], ids)
+            self.assertIn(e["target"], ids)
+        self.assertEqual(len({(e["source"], e["target"], e["type"]) for e in self.data["edges"]}), len(self.data["edges"]))
+
+    def test_alias_and_markdown_link_resolution(self):
+        detail = self.g.note("concepts/spiking-neural-network")
+        self.assertTrue(any(b["id"] == "journal/2026-10-reading-notes" for b in detail["backlinks"]))  # via md link
+        ltp = self.g.note("concepts/long-term-potentiation")
+        self.assertTrue(any(b["id"] == "concepts/hebbian-learning" for b in ltp["backlinks"]))        # via [[..]]
+        self.assertIn("backprop", [s["surface"] for s in self.g.note("concepts/transformer")["suggestions"]])
+
+    def test_search(self):
+        r = self.g.search("hippocamp")                    # prefix
+        self.assertEqual(r["results"][0]["id"], "concepts/hippocampus")
+        r = self.g.search("tag:electrophysiology")
+        self.assertEqual({x["id"] for x in r["results"]}, {"concepts/action-potential", "methods/eeg", "methods/spike-sorting"})
+        r = self.g.search('"fire together"')
+        self.assertEqual([x["id"] for x in r["results"]], ["concepts/hebbian-learning"])
+        self.assertEqual(self.g.search("zzzzqqq")["total"], 0)
+
+
+class CliTests(unittest.TestCase):
+    def run_cli(self, *argv):
+        import contextlib
+        import io
+        from kgraph.__main__ import main
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = main(list(argv))
+            except SystemExit as exc:
+                code = exc.code
+        return code, out.getvalue(), err.getvalue()
+
+    def test_stats_export_and_errors(self):
+        code, out, _ = self.run_cli("stats", str(NOTES))
+        self.assertEqual(code, 0)
+        self.assertIn("notes: 24", out)
+        code, out, _ = self.run_cli("export", str(NOTES))
+        self.assertEqual(code, 0)
+        self.assertEqual(len(json.loads(out)["nodes"]), 27)
+        code, _, err = self.run_cli("stats", "/definitely/not/here")
+        self.assertEqual(code, 2)
+        self.assertIn("not found", err)
+        code, out, _ = self.run_cli("--version")
+        self.assertEqual(code, 0)
+        self.assertIn("kgraph", out)
+
+    def test_port_in_use_message(self):
+        import socket
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        sock.listen(1)
+        try:
+            code, _, err = self.run_cli("serve", str(NOTES), "--port", str(sock.getsockname()[1]))
+        finally:
+            sock.close()
+        self.assertEqual(code, 1)
+        self.assertIn("already in use", err)
+
+
+class ServerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(KnowledgeGraph(NOTES)))
+        cls.port = cls.httpd.server_address[1]
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+
+    def get(self, path, host=None):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}")
+        if host:
+            req.add_header("Host", host)
+        return urllib.request.urlopen(req)
+
+    def test_endpoints(self):
+        self.assertIn(b"<svg", self.get("/").read())
+        self.assertIn("nodes", json.load(self.get("/api/graph")))
+        self.assertTrue(json.load(self.get("/api/search?q=dopamine"))["results"])
+        self.assertEqual(json.load(self.get("/api/note?id=concepts/neuron"))["title"], "Neuron")
+
+    def test_security(self):
+        for path in ("/static/../graph.py", "/static/%2e%2e/graph.py", "/api/note?id=../../etc/passwd"):
+            with self.assertRaises(urllib.error.HTTPError) as cm:
+                self.get(path)
+            self.assertEqual(cm.exception.code, 404)
+        with self.assertRaises(urllib.error.HTTPError) as cm:
+            self.get("/api/graph", host="evil.example.com")
+        self.assertEqual(cm.exception.code, 403)
+
+    def test_live_reload_on_file_change(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "a.md").write_text("# A\nhello")
+            g = KnowledgeGraph(d)
+            self.assertEqual(g.graph()["stats"]["notes"], 1)
+            (Path(d) / "b.md").write_text("# B\nlinks to [[A]]")
+            self.assertEqual(g.graph()["stats"]["links"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
